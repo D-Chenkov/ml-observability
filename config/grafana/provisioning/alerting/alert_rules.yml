@@ -1,0 +1,190 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: ml-observability-alerts
+    folder: ML Alerts
+    interval: 10s
+    rules:
+      - uid: ml-data-drift-detected
+        title: MLDataDriftDetected
+        condition: C
+        for: 10s
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: "Dataset covariate drift share breached 50% threshold — triggering automated retraining"
+          description: "Evidently AI reported ml_dataset_drift_share >= 0.50 on the active production window."
+          __dashboardUid__: "ml-observability-main"
+          __panelId__: "10"
+        labels:
+          severity: critical
+          auto_retrain: "true"
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: ml_dataset_drift_share
+              intervalMs: 5000
+              maxDataPoints: 100
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params:
+                      - 0.49
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              refId: C
+
+      - uid: ml-model-f1-degraded
+        title: MLModelPerformanceDegraded
+        condition: C
+        for: 10s
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: "Production model F1 score dropped below 0.72 SLA floor"
+          description: "Delayed ground-truth evaluation shows ml_model_f1_score < 0.72."
+          __dashboardUid__: "ml-observability-main"
+          __panelId__: "20"
+        labels:
+          severity: critical
+          auto_retrain: "true"
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: ml_model_f1_score > 0
+              intervalMs: 5000
+              maxDataPoints: 100
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 120
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params:
+                      - 0.72
+                    type: lt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              refId: C
+
+      - uid: ml-serving-high-latency
+        title: MLServingHighLatencyP95
+        condition: C
+        for: 30s
+        noDataState: OK
+        execErrState: OK
+        annotations:
+          summary: "FastAPI /predict p95 latency exceeded 250ms SLO"
+          description: "Investigate CPU contention, batch payload spikes, or telemetry DB write lag."
+          __dashboardUid__: "ml-observability-main"
+          __panelId__: "30"
+        labels:
+          severity: warning
+          auto_retrain: "false"
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 180
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: histogram_quantile(0.95, sum(rate(ml_prediction_latency_seconds_bucket[1m])) by (le))
+              intervalMs: 5000
+              maxDataPoints: 100
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 180
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: reduce
+              expression: A
+              reducer: last
+              settings:
+                mode: dropNN
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 180
+              to: 0
+            datasourceUid: __expr__
+            model:
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    params:
+                      - 0.25
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              refId: C

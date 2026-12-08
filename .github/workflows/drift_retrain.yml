@@ -1,0 +1,53 @@
+name: Scheduled & Webhook Drift-Triggered Retraining
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Weekly Monday 06:00 UTC drift audit
+  repository_dispatch:
+    types: [drift-alert]
+  workflow_dispatch:
+    inputs:
+      drift_factor:
+        description: "Covariate shift intensity (0.0 = healthy, 0.85 = severe drift)"
+        required: false
+        default: "0.85"
+      missing_rate:
+        description: "Missing-value injection rate (0.0 to 0.30)"
+        required: false
+        default: "0.12"
+      concept_shift:
+        description: "Behavioral concept shift intensity (0.0 to 1.0)"
+        required: false
+        default: "1.0"
+
+jobs:
+  drift-check-and-retrain:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Sync Python 3.12 environment
+        run: uv sync --python 3.12
+
+      - name: Run Evidently Drift Audit & MLflow Champion-vs-Challenger Gate
+        run: |
+          uv run python scripts/ci_drift_retrain.py \
+            --drift-factor "${{ inputs.drift_factor || '0.85' }}" \
+            --missing-rate "${{ inputs.missing_rate || '0.12' }}" \
+            --concept-shift "${{ inputs.concept_shift || '1.0' }}" \
+            --reports-dir ./reports
+
+      - name: Upload Evidently Drift Report Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidently-drift-reports
+          path: |
+            reports/drift_report_*.html
+            reports/latest_drift_summary.json
+          retention-days: 14

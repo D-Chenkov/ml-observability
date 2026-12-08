@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ml-obs-config
+  namespace: ml-observability
+data:
+  MLFLOW_TRACKING_URI: "http://mlflow-service.ml-observability.svc.cluster.local:5000"
+  API_BASE_URL: "http://ml-api-service.ml-observability.svc.cluster.local:8000"
+  MONITOR_BASE_URL: "http://ml-monitor-service.ml-observability.svc.cluster.local:8001"
+  ML_OBS_MONITOR_WINDOW_SIZE: "300"
+  ML_OBS_DRIFT_SHARE_THRESHOLD: "0.5"
+  ML_OBS_RETRAIN_COOLDOWN_SECONDS: "300"
+  ML_OBS_MIN_F1_IMPROVEMENT: "0.02"
+  ML_OBS_MIN_F1_FLOOR: "0.72"

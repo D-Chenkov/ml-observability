@@ -1,0 +1,13 @@
+.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+reports
+mlruns
+mlartifacts
+docs/images
+*.db
+*.sqlite3
+.env

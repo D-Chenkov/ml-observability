@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ml-retrainer
+  namespace: ml-observability
+  labels:
+    app: ml-retrainer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ml-retrainer
+  template:
+    metadata:
+      labels:
+        app: ml-retrainer
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "8002"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: ml-retrainer
+          image: ghcr.io/d-chenkov/ml-observability:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - uvicorn
+            - ml_obs.retrainer.main:get_app
+            - --factory
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "8002"
+          ports:
+            - name: http
+              containerPort: 8002
+          envFrom:
+            - configMapRef:
+                name: ml-obs-config
+          env:
+            - name: TELEMETRY_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: ml-obs-db-secret
+                  key: telemetry_db_url
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1Gi"
+            limits:
+              cpu: "2000m"
+              memory: "2Gi"
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8002
+            initialDelaySeconds: 20
+            periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ml-retrainer-service
+  namespace: ml-observability
+spec:
+  type: ClusterIP
+  selector:
+    app: ml-retrainer
+  ports:
+    - name: http
+      port: 8002
+      targetPort: 8002

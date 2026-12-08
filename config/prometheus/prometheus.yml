@@ -1,0 +1,29 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+scrape_configs:
+  - job_name: "ml-api"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]
+        labels:
+          service: "inference-api"
+
+  - job_name: "ml-monitor"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["monitor:8001"]
+        labels:
+          service: "evidently-monitor"
+
+  - job_name: "ml-retrainer"
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["retrainer:8002"]
+        labels:
+          service: "retrainer-orchestrator"
+
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
